@@ -1,4 +1,4 @@
-name: Godot 4.8 Mono Editor Android (tahap 4)
+name: Godot 4.8 Mono Editor Android (tahap 5)
 
 on:
   workflow_dispatch:
@@ -16,24 +16,35 @@ jobs:
           repository: godotengine/godot
           ref: 4.8-stable
 
+      - uses: actions/cache@v4
+        id: api
+        with:
+          path: bin/GodotSharp/Api/Debug
+          key: godot-api-4.8-v1
+
       - uses: actions/setup-python@v6
+        if: steps.api.outputs.cache-hit != 'true'
         with:
           python-version: '3.x'
 
       - uses: actions/setup-dotnet@v5
+        if: steps.api.outputs.cache-hit != 'true'
         with:
           dotnet-version: 10.0.x
 
       - name: Dependensi
+        if: steps.api.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libx11-dev libxcursor-dev libxinerama-dev libxi-dev libxrandr-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libfontconfig-dev
           pip install scons
 
       - name: Build editor Linux (cuma buat generate glue)
+        if: steps.api.outputs.cache-hit != 'true'
         run: scons platform=linuxbsd target=editor module_mono_enabled=yes module_raycast_enabled=no wayland=no accesskit=no -j$(nproc)
 
       - name: Generate glue dan assembly
+        if: steps.api.outputs.cache-hit != 'true'
         run: |
           bin/godot.linuxbsd.editor.x86_64.mono --headless --generate-mono-glue modules/mono/glue
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=bin --godot-platform=linuxbsd
@@ -79,8 +90,8 @@ jobs:
           sed -i 's/if not module_supports_tools_on(env\["platform"\]):/if not (module_supports_tools_on(env["platform"]) or env["platform"] == "android"):/' $f
           grep -q 'env\["platform"\] == "android"):' $f
 
-      - name: Patch tahap 4
-        run: python _port/stage4.py
+      - name: Patch tahap 5
+        run: python _port/stage5.py
 
       - name: Ambil runtime .NET 10 android-arm64
         run: |
@@ -125,4 +136,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --prerelease \
             --title "Godot 4.8 Mono editor, build $GITHUB_RUN_NUMBER" \
-            --notes "Tahap 4: tes load GodotPlugins."
+            --notes "Tahap 5: load assembly C# project."
