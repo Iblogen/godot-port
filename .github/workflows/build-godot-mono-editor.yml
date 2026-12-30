@@ -1,4 +1,4 @@
-name: Godot 4.8 Mono Editor Android (tahap 3)
+name: Godot 4.8 Mono Editor Android (tahap 4)
 
 on:
   workflow_dispatch:
@@ -7,7 +7,46 @@ permissions:
   contents: write
 
 jobs:
+  glue:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: godotengine/godot
+          ref: 4.8-stable
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Dependensi
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcursor-dev libxinerama-dev libxi-dev libxrandr-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libfontconfig-dev
+          pip install scons
+
+      - name: Build editor Linux (cuma buat generate glue)
+        run: scons platform=linuxbsd target=editor module_mono_enabled=yes wayland=no accesskit=no -j$(nproc)
+
+      - name: Generate glue dan assembly
+        run: |
+          bin/godot.linuxbsd.editor.x86_64.mono --headless --generate-mono-glue modules/mono/glue
+          python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=bin --godot-platform=linuxbsd
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-api
+          path: bin/GodotSharp/Api/Debug/
+          retention-days: 1
+          if-no-files-found: error
+
   editor:
+    needs: glue
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:
@@ -40,8 +79,8 @@ jobs:
           sed -i 's/if not module_supports_tools_on(env\["platform"\]):/if not (module_supports_tools_on(env["platform"]) or env["platform"] == "android"):/' $f
           grep -q 'env\["platform"\] == "android"):' $f
 
-      - name: Patch tahap 3
-        run: python _port/stage3.py
+      - name: Patch tahap 4
+        run: python _port/stage4.py
 
       - name: Ambil runtime .NET 10 android-arm64
         run: |
@@ -57,6 +96,16 @@ jobs:
           cp $r/lib/net10.0/*.dll $app/assets/dotnet/
           cp $r/native/System.Private.CoreLib.dll $app/assets/dotnet/
           test -f $app/jniLibs/arm64-v8a/libmonosgen-2.0.so
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: godot-api
+          path: /tmp/api
+
+      - name: Masukin GodotSharp ke APK
+        run: |
+          cp /tmp/api/*.dll platform/android/java/editor/src/main/assets/dotnet/
+          test -f platform/android/java/editor/src/main/assets/dotnet/GodotPlugins.dll
 
       - name: Compile native editor
         run: >
@@ -76,4 +125,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --prerelease \
             --title "Godot 4.8 Mono editor, build $GITHUB_RUN_NUMBER" \
-            --notes "Tahap 3: tes init runtime .NET."
+            --notes "Tahap 4: tes load GodotPlugins."
