@@ -65,7 +65,7 @@ jobs:
 
       - name: Bikin APK release
         working-directory: platform/android/java
-        run: ./gradlew generateGodotEditor
+        run: ./gradlew generateGodotEditor || (sleep 60 && ./gradlew generateGodotEditor)
 
       - name: Upload ke GitHub Release
         env:
