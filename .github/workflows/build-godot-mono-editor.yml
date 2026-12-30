@@ -1,4 +1,4 @@
-name: Godot 4.8 Mono Editor Android (tahap 2)
+name: Godot 4.8 Mono Editor Android (tahap 3)
 
 on:
   workflow_dispatch:
@@ -15,6 +15,10 @@ jobs:
         with:
           repository: godotengine/godot
           ref: 4.8-stable
+
+      - uses: actions/checkout@v7
+        with:
+          path: _port
 
       - uses: actions/setup-java@v5
         with:
@@ -36,6 +40,24 @@ jobs:
           sed -i 's/if not module_supports_tools_on(env\["platform"\]):/if not (module_supports_tools_on(env["platform"]) or env["platform"] == "android"):/' $f
           grep -q 'env\["platform"\] == "android"):' $f
 
+      - name: Patch tahap 3
+        run: python _port/stage3.py
+
+      - name: Ambil runtime .NET 10 android-arm64
+        run: |
+          id=microsoft.netcore.app.runtime.mono.android-arm64
+          base=https://api.nuget.org/v3-flatcontainer/$id
+          ver=$(curl -sf $base/index.json | jq -r '[.versions[] | select(test("^10\\.0\\.[0-9]+$"))] | last')
+          curl -sfL -o /tmp/rt.nupkg $base/$ver/$id.$ver.nupkg
+          unzip -q /tmp/rt.nupkg -d /tmp/rt
+          app=platform/android/java/editor/src/main
+          mkdir -p $app/jniLibs/arm64-v8a $app/assets/dotnet
+          r=/tmp/rt/runtimes/android-arm64
+          cp $r/native/*.so $app/jniLibs/arm64-v8a/
+          cp $r/lib/net10.0/*.dll $app/assets/dotnet/
+          cp $r/native/System.Private.CoreLib.dll $app/assets/dotnet/
+          test -f $app/jniLibs/arm64-v8a/libmonosgen-2.0.so
+
       - name: Compile native editor
         run: >
           scons platform=android target=editor arch=arm64
@@ -54,4 +76,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --prerelease \
             --title "Godot 4.8 Mono editor, build $GITHUB_RUN_NUMBER" \
-            --notes "Tahap 2: compile test, runtime .NET belum ada."
+            --notes "Tahap 3: tes init runtime .NET."
