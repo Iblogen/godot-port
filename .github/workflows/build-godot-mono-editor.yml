@@ -31,7 +31,7 @@ jobs:
           pip install scons
 
       - name: Build editor Linux (cuma buat generate glue)
-        run: scons platform=linuxbsd target=editor module_mono_enabled=yes wayland=no accesskit=no -j$(nproc)
+        run: scons platform=linuxbsd target=editor module_mono_enabled=yes module_raycast_enabled=no wayland=no accesskit=no -j$(nproc)
 
       - name: Generate glue dan assembly
         run: |
