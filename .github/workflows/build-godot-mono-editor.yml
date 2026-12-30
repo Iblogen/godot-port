@@ -1,0 +1,57 @@
+name: Godot 4.8 Mono Editor Android (tahap 2)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  editor:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: godotengine/godot
+          ref: 4.8-stable
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+      - name: Install SCons dan Swappy
+        run: |
+          pip install scons
+          python misc/scripts/install_swappy_android.py
+
+      - name: Patch, izinkan editor Mono di Android
+        run: |
+          f=modules/mono/build_scripts/mono_configure.py
+          sed -i 's/if not module_supports_tools_on(env\["platform"\]):/if not (module_supports_tools_on(env["platform"]) or env["platform"] == "android"):/' $f
+          grep -q 'env\["platform"\] == "android"):' $f
+
+      - name: Compile native editor
+        run: >
+          scons platform=android target=editor arch=arm64
+          production=yes store_release=yes accesskit=no module_mono_enabled=yes -j$(nproc)
+
+      - name: Bikin APK release
+        working-directory: platform/android/java
+        run: ./gradlew generateGodotEditor
+
+      - name: Upload ke GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "mono-$GITHUB_RUN_NUMBER" \
+            bin/android_editor_builds/*-android-release*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --prerelease \
+            --title "Godot 4.8 Mono editor, build $GITHUB_RUN_NUMBER" \
+            --notes "Tahap 2: compile test, runtime .NET belum ada."
