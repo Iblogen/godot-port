@@ -81,3 +81,14 @@ KT = '''
 patch("platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt",
       "override fun onCreate(savedInstanceState: Bundle?) {\n\t\tinstallSplashScreen()",
       KT, after=True)
+
+f = "modules/mono/csharp_script.cpp"
+s = open(f).read()
+for old, new in [
+    ('return (Error)(int)get_godotsharp_editor()->call(', 'if (!godotsharp_editor) {\n\t\treturn ERR_UNAVAILABLE;\n\t}\n\treturn (Error)(int)get_godotsharp_editor()->call('),
+    ('return get_godotsharp_editor()->call("OverridesExternalEditor");', 'return godotsharp_editor && (bool)get_godotsharp_editor()->call("OverridesExternalEditor");'),
+    ('get_godotsharp_editor()->get_node(', 'if (godotsharp_editor) get_godotsharp_editor()->get_node('),
+]:
+    assert s.count(old) == 1, old
+    s = s.replace(old, new)
+open(f, "w").write(s)
